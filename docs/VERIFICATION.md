@@ -47,6 +47,8 @@ The Windows SSH session initially could not call Docker Desktop's credential hel
 
 ## Remaining external course steps
 
-No team remote, public commit URL, live imported audit labels, formal submission, peer-audit result or member rehearsal is claimed. These depend on the actual team, published deadlines and authorized destination.
+The public team repository is [fatmmouse/CSC4801_Team_Pairwise](https://github.com/fatmmouse/CSC4801_Team_Pairwise), assigned to Group 09 / Pairwise. Issues are enabled and all 10 official audit labels were imported on 2026-11-15. Publication of this documentation revision and its online CI result are verified separately in the private publication receipt.
+
+Group registration and the exact-commit graded submission are distinct. At the 2026-11-15 check, Blackboard listed the project materials but no Final Project graded submission entry. The introduction slide gives November 26 (Week 11) as the initial submission deadline without an exact time. No formal submission, peer-audit result or member rehearsal is claimed.
 
 No claim is made that optional AI exists, that an external hosted service is production-ready, or that these local results establish the final ranking. The implementation deliberately keeps the required deterministic score and uses no external AI service.

@@ -64,18 +64,20 @@ Named tests below exercise this implementation rather than the starter's placeho
 | FP-DOC-2 | Complete requirement map and repository guide | `README.md` | README.md; scripts/check_delivery.py |
 | FP-DOC-3 | Resettable fictional demo scenarios | `recruit/management/commands/seed_demo.py` | tests/test_seed.py::test_fp_doc_3_seed_is_resettable_and_contains_all_required_scenarios; tests/test_audit_regressions.py::test_fp_doc_3_invalid_seed_date_cannot_erase_existing_data; tests/test_audit_regressions.py::test_fp_doc_3_failed_seed_rolls_back_reset_and_new_records |
 | FP-TEST-1 | Actual business tests, noninteractive complete command | `tests/; pytest.ini` | python -m pytest -q; docs/VERIFICATION.md; tests/test_audit_regressions.py::test_api_parser_limits_return_validation_error_instead_of_500 |
-| FP-SUB-1 | Fixed public main commit and runnable image | `Dockerfile; INSTALL.md` | Local Docker evidence: docs/VERIFICATION.md. Public team remote/commit URL and formal submission are pending. |
+| FP-SUB-1 | Fixed public main commit and runnable image | `Dockerfile; INSTALL.md` | Windows Docker evidence: docs/VERIFICATION.md. Team repository and live labels configured; exact publication commit and course submission receipt are recorded separately. |
 
 ## Documents
 
 - [Installation](INSTALL.md), [implementation specification](SPEC.md), [verification](docs/VERIFICATION.md) and [independent audit](docs/INDEPENDENT_AUDIT.md).
 - [Demo and code walkthrough](docs/DEMO.md), [audit playbook](docs/AUDIT_PLAYBOOK.md), [internal grading strategy](docs/高分策略与实施计划.md).
 - [Official contract](docs/course-contract/README.md), [audit procedure](docs/course-contract/PEER_REVIEW.md).
-- Official Issue Form and labels are included under `.github/`; labels must be imported when the team remote is created.
+- Official Issue Form is included under `.github/`; all 10 official audit labels have been imported into the team repository.
 
 ## Team and provenance
 
-Official team members and contributions must be filled from actual participation; no names or contributions are fabricated. All members still need to rehearse explaining and safely modifying the code before presentation.
+Course Group 09, team **Pairwise**. The official group assignment lists 陈明浩, 方新宇 and 赵润楷. Repository: [fatmmouse/CSC4801_Team_Pairwise](https://github.com/fatmmouse/CSC4801_Team_Pairwise).
+
+Individual contributions and implementation rehearsals must reflect actual participation. All members still need to rehearse explaining and safely modifying the code before presentation.
 
 Started from [the course starter](https://github.com/sra-research/CSC4801_TeamA), baseline `2f897f9a236879cc778a204d3584e99dc671648d`. The `course-template` remote is a read-only source, not this team's submission destination.
 
@@ -84,4 +86,4 @@ Started from [the course starter](https://github.com/sra-research/CSC4801_TeamA)
 - Local coursework/demo environment; not a production hosting configuration. No outbound mail, file/PDF upload, external AI, search, or optional recommendation feature.
 - Core score and order follow the required formula, not resume text. Resumes are private even from employers.
 - Slots reference a job for deletion dependencies, while booking eligibility is based on the same employer as required; another job at that employer does not disqualify a candidate.
-- A public team GitHub repository, imported live labels, the fixed public commit submission, audit-window activity, and member rehearsals remain external course steps. Local tests do not establish official grades.
+- The team repository is public and all 10 official audit labels are configured. The fixed-commit course submission, audit-window activity, and member rehearsals remain separate course steps. Local tests do not establish official grades.
