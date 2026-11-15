@@ -1,0 +1,32 @@
+name: Verify local grading environment
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build complete environment
+        run: docker build -t pairwise .
+      - name: Start and wait
+        run: |
+          docker run -d --name pairwise -p 127.0.0.1:8080:8080 pairwise
+          for i in $(seq 1 60); do
+            if curl --fail http://127.0.0.1:8080/health/; then exit 0; fi
+            sleep 2
+          done
+          docker logs pairwise
+          exit 1
+      - name: Reset seed and run complete tests
+        run: |
+          docker exec pairwise python manage.py seed_demo --reset
+          docker exec pairwise python -m pytest -q
+          docker exec pairwise python manage.py makemigrations --check --dry-run
+      - name: Container logs
+        if: always()
+        run: docker logs pairwise
+      - name: Stop
+        if: always()
+        run: docker stop --time 30 pairwise

@@ -6,3 +6,9 @@ __pycache__/
 data/
 .env
 *.sqlite3
+staticfiles/
+.coverage
+htmlcov/
+artifacts/
+*.bundle
+*.tar

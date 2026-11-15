@@ -1,0 +1,15 @@
+{% extends 'recruit/base.html' %}
+{% block title %}Interview availability · Pairwise{% endblock %}
+{% block content %}
+<header class="page-head"><div><span class="eyebrow">Make room for a conversation</span><h1>A time to connect.</h1><p>Create 30-minute interview slots. Candidates with an Interviewing application can book an available time with your company.</p></div><a class="text-link" href="{% url 'dashboard' %}">← Back to workspace</a></header>
+<div class="slot-layout">
+  <section aria-label="Your interview slots">
+    <div class="section-line"><h2>Your schedule <span>({{ slots|length }})</span></h2><span>Asia/Shanghai · UTC+8</span></div>
+    {% for slot in slots %}
+    <article class="slot-card"><div><p class="slot-date">{{ slot.start|date:'l, j F Y' }}</p><p class="slot-time">{{ slot.start|date:'H:i' }}–{{ slot.end|date:'H:i' }} · UTC+8</p><p class="slot-job">Related role: {{ slot.job.title }}</p>{% if slot.booking %}<p class="booking-note">Booked by {{ slot.booking.application.candidate.display_name }}<br>Application #{{ slot.booking.application.pk }}</p><a class="text-link" href="{% url 'application-detail' slot.booking.application.pk %}">View booking ↗</a>{% endif %}</div><div class="slot-actions">{% if slot.booking %}<span class="status status-Interviewing">Booked</span><span class="small-note">Reserved slots cannot be deleted</span>{% else %}<span class="status">Not booked</span><form method="post" action="{% url 'slot-delete' slot.pk %}">{% csrf_token %}<button class="button-danger button-small" type="submit" aria-label="Delete unbooked slot {{ slot.start|date:'j M Y H:i' }} UTC+8">Delete slot</button></form>{% endif %}</div></article>
+    {% empty %}<div class="empty-state"><span class="empty-icon" aria-hidden="true">+</span><h2>Open a little space.</h2><p>Add your first interview slot using the form. All appointments last exactly 30 minutes.</p></div>{% endfor %}
+    <p class="small-note">Only future, unbooked slots appear to eligible candidates. Existing bookings remain reserved after an application status change.</p>
+  </section>
+  <div class="slot-form-wrap"><form class="form-panel slot-form" method="post" action="{% url 'slots' %}">{% csrf_token %}<span class="eyebrow">New availability</span><h2>Plan a conversation.</h2>{% include 'recruit/form_fields.html' %}<button class="button" type="submit">Create interview slot +</button><p class="field-help">Enter both times in Asia/Shanghai (UTC+08:00). The end must be exactly 30 minutes after the start.</p><p class="field-help">Need a role first? <a href="{% url 'job-create' %}">Create an opportunity</a>.</p></form></div>
+</div>
+{% endblock %}

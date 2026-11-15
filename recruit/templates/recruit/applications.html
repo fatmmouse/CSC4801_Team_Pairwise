@@ -1,0 +1,25 @@
+{% extends 'recruit/base.html' %}
+{% block title %}Applications · Pairwise{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><span class="eyebrow">Every next step, in one place</span><h1>{% if user.role == 'Candidate' %}Your next chapter.{% else %}Connections in progress.{% endif %}</h1><p>{% if user.role == 'Candidate' %}Follow your applications and book an interview when an employer invites you.{% else %}Keep track of the people applying to your opportunities. Open an application to manage its status.{% endif %}</p></div>
+  <a class="text-link" href="{% url 'dashboard' %}">← Back to workspace</a>
+</header>
+<section class="application-list" aria-label="Applications">
+  <div class="section-line"><h2>Applications <span>({{ applications|length }})</span></h2><span>Newest first</span></div>
+  {% for application in applications %}
+  <article class="application-card">
+    <div>
+      <span class="company-label">{{ application.job.employer.company_name|default:application.job.employer.display_name }}</span>
+      <h2><a href="{% url 'application-detail' application.pk %}">{{ application.job.title }}</a></h2>
+      {% if user.role == 'Employer' %}<p class="small-note">{{ application.candidate.display_name }} · {{ application.candidate.username }}</p>{% endif %}
+      {% if application.booking %}<p class="booking-note"><span aria-hidden="true">↗</span><span><strong>Interview booked</strong><br>{{ application.booking.slot.start|date:'j M Y' }} · {{ application.booking.slot.start|date:'H:i' }}–{{ application.booking.slot.end|date:'H:i' }} · UTC+8</span></p>{% else %}<p class="small-note">{% if application.status == 'Interviewing' %}Ready for interview scheduling.{% else %}No interview booked.{% endif %}</p>{% endif %}
+      <a class="text-link" href="{% url 'application-detail' application.pk %}">View application ↗</a>
+    </div>
+    <div><span class="status status-{{ application.status }}">{{ application.status }}</span></div>
+  </article>
+  {% empty %}
+  <div class="empty-state"><span class="empty-icon" aria-hidden="true">↗</span><h2>A fresh start.</h2><p>{% if user.role == 'Candidate' %}You have no applications yet. Find a role that fits and take your first step.{% else %}No applications yet. Your published opportunities will bring candidates here.{% endif %}</p><a class="button" href="{% url 'dashboard' %}">{% if user.role == 'Candidate' %}Explore opportunities{% else %}Manage opportunities{% endif %} ↗</a></div>
+  {% endfor %}
+</section>
+{% endblock %}

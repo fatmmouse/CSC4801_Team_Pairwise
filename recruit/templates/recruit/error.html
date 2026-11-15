@@ -1,0 +1,3 @@
+{% extends 'recruit/base.html' %}
+{% block title %}Unable to complete this request · Pairwise{% endblock %}
+{% block content %}<section class="error-layout"><div class="error-code">{{ status|default:'—' }}</div><span class="eyebrow">A moment to pause</span><h1>{{ heading|default:'We could not complete that.' }}</h1><p role="alert">{{ error|default:'Please check your request and try again.' }}</p><a class="button" href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'home' %}{% endif %}">Back to your workspace <span aria-hidden="true">↗</span></a></section>{% endblock %}

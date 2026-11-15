@@ -1,0 +1,48 @@
+{% extends 'recruit/base.html' %}
+{% block title %}Application #{{ application.pk }} · Pairwise{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><span class="eyebrow">Application #{{ application.pk }} · {{ application.job.employer.company_name|default:application.job.employer.display_name }}</span><h1>{{ application.job.title }}</h1><span class="status status-{{ application.status }}">{{ application.status }}</span></div>
+  <a class="text-link" href="{% url 'applications' %}">← All applications</a>
+</header>
+<div class="detail-layout">
+  <article class="detail-body">
+    <h2>{% if user.role == 'Candidate' %}Your application{% else %}Meet the candidate{% endif %}</h2>
+    <p class="candidate-name">{{ application.candidate.display_name }}</p><p class="small-note">{{ application.candidate.username }}</p>
+    <div class="skills">{% for skill in application.candidate.skills %}<span class="skill">{{ skill }}</span>{% empty %}<span class="small-note">No skills listed.</span>{% endfor %}</div>
+    <h2>The opportunity</h2><div class="prose">{{ application.job.description }}</div>
+    <h2>Required skills</h2><div class="skills">{% for skill in application.job.required_skills %}<span class="skill">{{ skill }}</span>{% empty %}<span class="skill">Open to all skills</span>{% endfor %}</div>
+    <h2>About the company</h2><div class="prose">{{ application.job.employer.company_description|default:'The team has not added a company description yet.' }}</div>
+    <p><a class="text-link" href="{% url 'job-detail' application.job.pk %}">View opportunity ↗</a></p>
+    {% if booking %}
+    <section class="appointment-box" aria-label="Your booked interview">
+      <span class="eyebrow">Confirmed interview</span><h3>{{ booking.slot.start|date:'l, j F Y' }}</h3>
+      <p><strong>{{ booking.slot.start|date:'H:i' }}–{{ booking.slot.end|date:'H:i' }}</strong> · Asia/Shanghai (UTC+08:00)</p>
+      <p>With {{ application.job.employer.company_name|default:application.job.employer.display_name }}</p>
+      <p>This booking remains reserved even if the application status changes.</p>
+    </section>
+    {% endif %}
+    {% if user.role == 'Candidate' and application.status == 'Interviewing' and not booking %}
+    <section aria-label="Book an interview">
+      <div class="section-line"><h2>Choose your next conversation.</h2><span>30-minute interviews</span></div>
+      <p class="small-note">Times are shown in Asia/Shanghai (UTC+08:00). Availability is confirmed when you book.</p>
+      {% for slot in available_slots %}
+      <div class="slot-card"><div><p class="slot-date">{{ slot.start|date:'l, j F Y' }}</p><p class="slot-time">{{ slot.start|date:'H:i' }}–{{ slot.end|date:'H:i' }} · UTC+8</p></div><form method="post" action="{% url 'book' application.pk %}">{% csrf_token %}<input type="hidden" name="slot_id" value="{{ slot.pk }}"><button class="button button-small" type="submit" aria-label="Book interview {{ slot.start|date:'j M Y H:i' }} UTC+8">Book interview ↗</button></form></div>
+      {% empty %}<div class="empty-state"><h2>No open times just yet.</h2><p>The employer has no future unbooked slots. Check back when new availability is added.</p></div>{% endfor %}
+    </section>
+    {% endif %}
+  </article>
+  <aside class="detail-aside">
+    {% if user.role == 'Employer' %}
+    <span class="eyebrow">Keep the candidate informed</span><h2>Set the next step.</h2>
+    <form method="post" action="{% url 'application-status' application.pk %}">{% csrf_token %}<div class="field"><label for="application-status">Application status</label><select name="status" id="application-status">{% for value,label in statuses %}<option value="{{ value }}"{% if application.status == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div><button class="button" type="submit">Update status ↗</button></form>
+    <p>Interviewing enables this candidate to book one of your available slots. Existing bookings stay reserved after a status change.</p><p>Candidate resumes are private. Only identity and skills are shared here.</p>
+    <a class="text-link" href="{% url 'slots' %}">Manage your availability ↗</a>
+    {% else %}
+    <span class="eyebrow">Your progress</span><h2>{{ application.status }}</h2>
+    {% if booking %}<p>Your interview is reserved. The confirmed time is shown alongside your application.</p>{% elif application.status == 'Interviewing' %}<p>You can now book an available interview slot with this employer. Your application can have one booking.</p>{% elif application.status == 'Pending' %}<p>Your application is with the employer. Interview booking becomes available when they set your status to Interviewing.</p>{% elif application.status == 'Accepted' %}<p>The employer has marked this application Accepted.</p>{% else %}<p>The employer has marked this application Rejected. You can continue exploring other opportunities.</p>{% endif %}
+    <a class="text-link" href="{% url 'dashboard' %}">Explore more opportunities ↗</a>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

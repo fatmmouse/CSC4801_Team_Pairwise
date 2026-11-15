@@ -7,3 +7,10 @@ __pycache__
 data
 .env
 *.sqlite3
+.runtime
+staticfiles
+.coverage
+htmlcov
+artifacts
+*.bundle
+*.tar
