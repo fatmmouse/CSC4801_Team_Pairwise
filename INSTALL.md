@@ -4,8 +4,8 @@ Pairwise runs completely inside one image: Python 3.12, Django 5.2.19, PostgreSQ
 
 ## Prerequisites
 
-- Docker Engine/Desktop with Linux containers and a working Docker daemon; allow approximately 2 GB free memory and space for the image and build cache.
-- Git for cloning/checking out the exact commit. Windows Docker Desktop requires its supported WSL2 backend.
+- Docker Engine/Desktop with Linux containers and a working Docker daemon; verified with Docker Engine 29.8.1 on Windows Docker Desktop. Allow approximately 2 GB free memory and space for the image and build cache.
+- Git for cloning/checking out the exact commit; verified with Git 2.55.0.windows.3. These are verified versions, not claimed minimum versions. Windows Docker Desktop requires its supported WSL2 backend.
 - Network access for the initial image build (Docker Hub, Debian packages, PyPI). Normal start, seed and tests use installed dependencies only.
 
 The Docker base is `python:3.12-slim-bookworm`; PostgreSQL 15 and tini are installed into that image from Debian during build. There is no second dependency image. All Python runtime and test versions are pinned in `requirements.lock`.
@@ -33,7 +33,7 @@ docker exec pairwise python manage.py makemigrations --check --dry-run
 
 `seed_demo --reset` erases data in the configured application database; use it for this expendable local/demo installation. To preserve existing work, do not reseed. Seeding a nonempty database without `--reset` fails rather than silently overwriting it.
 
-The complete test command is non-interactive and exits nonzero on failure. Tests use isolated `test_recruit`, separate from the running application's `recruit` database. Two tests run synchronized PostgreSQL races with independent database connections; they do not perform load testing. The complete command must have no PostgreSQL skips in Docker.
+The complete test command is non-interactive and exits nonzero on failure. Tests use isolated `test_recruit`, separate from the running application's `recruit` database. Three PostgreSQL-specific tests cover two synchronized booking races and one real row-lock wait with a controlled clock and independent database connections; they do not perform load testing. The complete command must have no PostgreSQL skips in Docker.
 
 Open `http://127.0.0.1:8080/`. Demo accounts: `alice`, `bob`, `robin` (Candidate); `north`, `south` (Employer). All use the local/demo-only password `Pairwise-demo-2026!`. These are fictional examples.
 
@@ -46,6 +46,8 @@ docker exec pairwise python manage.py seed_demo --reset --base-date 2030-03-01
 ```
 
 Choose a date still in the future when executing. All UI times use Asia/Shanghai (UTC+08:00); database timestamps are timezone-aware. JSON slot creation requires an explicit timezone offset, e.g. `2030-03-01T09:00:00+08:00`. Browser datetime inputs use the documented UI timezone.
+
+The anchor must also leave room for the next day's demonstration slot. Invalid or overflowing dates fail before reset. Reset and all new seed records use one database transaction, so a failed seed preserves the previous data.
 
 ## Data persistence and restart
 
@@ -99,7 +101,7 @@ python3 -m venv .venv
 .venv/bin/python manage.py runserver --noreload 127.0.0.1:8080
 ```
 
-Windows PowerShell uses `py -3.12 -m venv .venv` and `.venv\Scripts\python.exe` instead of `.venv/bin/python`. SQLite explicitly skips two PostgreSQL race tests; it is not row-locking evidence. On the user's Mac, Docker must remain off; all container acceptance runs on the authorized Windows laptop.
+Windows PowerShell uses `py -3.12 -m venv .venv` and `.venv\Scripts\python.exe` instead of `.venv/bin/python`. SQLite explicitly skips three PostgreSQL-specific tests; it is not row-locking evidence. On the user's Mac, Docker must remain off; all container acceptance runs on the authorized Windows laptop.
 
 ## Troubleshooting
 

@@ -90,12 +90,21 @@ def _validation_error(error):
     raise DomainError(400, '; '.join(error.messages)) from None
 
 
+def username_value(data):
+    # Normalize before full_clean: AbstractBaseUser.clean otherwise expands the
+    # name only after field-length validation, which can exceed PostgreSQL's limit.
+    value = User.normalize_username(required_text(data, 'username', 150))
+    if len(value) > User._meta.get_field('username').max_length:
+        raise DomainError(400, 'username is too long after normalization')
+    return value
+
+
 def register_user(data):
     role = data.get('role')
     if role not in User.Role.values:
         raise DomainError(400, 'Choose Candidate or Employer')
     user = User(
-        username=required_text(data, 'username', 150),
+        username=username_value(data),
         display_name=required_text(data, 'display_name', 100),
         role=role,
         email=text_value(data, 'email', 254).strip(),
@@ -241,6 +250,9 @@ def create_slot(user, data):
         job_id = job_id.pk
     with transaction.atomic():
         job = owned_job(user, job_id, lock=True)
+        # A competing job update/delete can keep us waiting beyond the start.
+        if start <= timezone.now():
+            raise DomainError(400, 'Slots must be future appointments of exactly 30 minutes')
         return Slot.objects.create(employer=user, job=job, start=start, end=end)
 
 

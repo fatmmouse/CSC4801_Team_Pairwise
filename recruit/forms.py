@@ -9,13 +9,13 @@ class RegisterForm(forms.Form):
     email = forms.EmailField(required=False)
     display_name = forms.CharField(max_length=100)
     role = forms.ChoiceField(choices=User.Role.choices)
-    password = forms.CharField(min_length=8, widget=forms.PasswordInput)
+    password = forms.CharField(min_length=8, max_length=4096, strip=False, widget=forms.PasswordInput)
 
 
 class CandidateForm(forms.Form):
     display_name = forms.CharField(max_length=100)
     skills_text = forms.CharField(required=False, max_length=10000, label='Technical skills', help_text='Separate skills with commas. Matching ignores case and extra spaces.')
-    resume = forms.CharField(required=False, max_length=50000, widget=forms.Textarea(attrs={'rows': 10}), help_text='Private: only you can view this text.')
+    resume = forms.CharField(required=False, max_length=50000, strip=False, widget=forms.Textarea(attrs={'rows': 10}), help_text='Private: only you can view this text.')
 
 
 class CompanyForm(forms.Form):

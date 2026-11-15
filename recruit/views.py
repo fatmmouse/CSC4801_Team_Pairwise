@@ -243,7 +243,7 @@ def api_endpoint(methods):
                 if request.body:
                     try:
                         data = json.loads(request.body)
-                    except (json.JSONDecodeError, UnicodeDecodeError):
+                    except (ValueError, UnicodeDecodeError, RecursionError):
                         raise services.DomainError(400, 'Invalid JSON') from None
                     if not isinstance(data, dict):
                         raise services.DomainError(400, 'JSON body must be an object')
@@ -273,7 +273,7 @@ def api_login(request, data):
     username, password = data.get('username'), data.get('password')
     if not isinstance(username, str) or not isinstance(password, str):
         raise services.DomainError(400, 'Username and password are required')
-    username = services.text_value(data, 'username', 150)
+    username = services.username_value(data)
     password = services.text_value(data, 'password', 4096)
     user = authenticate(request, username=username, password=password)
     if user is None:

@@ -28,6 +28,8 @@ Job deletion requires no applications and no associated slots. A dependency prod
 
 Username is the unique login identifier; email is optional, not a second login identifier. Registration accepts only Candidate/Employer. Passwords have at least eight characters and use Django's configured password hasher. Serializers never expose password hashes, session secrets or signing keys.
 
+Registration and API login trim and NFKC-normalize usernames consistently, then validate the normalized username length before database access. Passwords are literal: neither registration nor login trims them. Raw-text resumes also preserve submitted leading/trailing whitespace in both HTML and API updates.
+
 Candidates may read/update only their own profile, skills, raw-text resume and applications. They can apply but cannot change application status. Employers may edit only their own company/jobs, view only their jobs' applicants, change only those applications' status, and create/delete only their own availability. Employers cannot read raw-text resumes even for their own applicants. Applicant responses include identity, skills, score, status and booking, with resume omitted.
 
 Services check role before protected object access and check ownership before mutation or private output. Unauthenticated API operations return 401; wrong role/owner returns 403; missing objects after the applicable role check return 404. HTML redirects unauthenticated callers to login and renders domain errors with their status. CSRF/method rejection are separate framework protections. Validation returns 400; business conflicts return 409.
@@ -57,6 +59,8 @@ Application detail shows the booking to both authorized roles. Candidate choices
 ## JSON API
 
 Bodies must be JSON objects; malformed JSON or non-object bodies return 400. Serializers enumerate allowed output fields. POST update endpoints replace the named editable fields, never arbitrary model properties.
+
+JSON decoding failures, integer digit-limit failures and parser recursion-limit failures return a structured 400 response. A valid decoded body can still be rejected by the endpoint's field validation.
 
 | Endpoint | Methods and result |
 |---|---|
@@ -89,6 +93,8 @@ For normalized sets C and R, `recruit/matching.py::match_score` returns 100 when
 
 `services.book_slot` uses transaction.atomic: require Candidate; lock application with select_for_update; check owner; lock slot; check same employer, unbooked slot, no existing application booking, Interviewing status, future start; insert Booking and commit. Failure rolls back without partial associations.
 
+Slot creation validates time and duration, locks its owned job, then rechecks that the start is still in the future. This prevents a database lock wait from producing past availability after an initially valid request.
+
 Lock order is application then slot. Status updates share the application lock; slot deletion shares the slot lock. The two OneToOne uniqueness constraints guard both ends at the database layer. A shared-slot loser receives 409 `Slot already booked`; a second slot for an already booked application receives 409 `Application already has a booking`. Moving status away from Interviewing changes only status: existing booking and slot occupation remain.
 
 Available-slot queries exclude bookings and past starts. Employer management can show a slot marked booked, but not as an available candidate choice. PostgreSQL uses row locks under default READ COMMITTED. SQLite development uses IMMEDIATE transactions and serializes writers more broadly; it does not provide PostgreSQL row-lock semantics. Unit tests exercise conflict handling; separate PostgreSQL synchronization tests must verify actual competing transactions. No PostgreSQL pass is claimed solely from SQLite runs.
@@ -96,6 +102,8 @@ Available-slot queries exclude bookings and past starts. Employer management can
 ## Seed data
 
 `python manage.py seed_demo --reset` flushes the entire configured application database and creates fictional local demo records. Use only an expendable local/demo database. Without reset, a populated database is rejected. `--base-date YYYY-MM-DD` chooses a future 09:00 Shanghai anchor; default seven days after local date. Given the same anchor, accounts, skills, jobs, states, relationships and appointment times repeat; password salts and creation timestamps intentionally differ.
+
+All derived slot timestamps are validated before a reset, including the next-day slot. Reset and replacement seed records share a transaction; exceptions roll back both, preserving the previous state.
 
 Candidates alice (Python/SQL), bob (Python), robin (Rust) and Employers north/south yield five users, five jobs, six applications covering four states, and three future slots. Against Data Engineer (Python/SQL), scores are 100/50/0. Empty-requirement Open Application gives 100. Alice and Bob are Interviewing for Data Engineer, unbooked, and eligible to race for slot 1. All emails use example.test. Demo credentials are public and local-only.
 
