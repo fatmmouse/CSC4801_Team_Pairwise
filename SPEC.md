@@ -32,7 +32,7 @@ Candidates may read/update only their own profile, skills, raw-text resume and a
 
 Services check role before protected object access and check ownership before mutation or private output. Unauthenticated API operations return 401; wrong role/owner returns 403; missing objects after the applicable role check return 404. HTML redirects unauthenticated callers to login and renders domain errors with their status. CSRF/method rejection are separate framework protections. Validation returns 400; business conflicts return 409.
 
-Session cookies are HTTP-only and SameSite=Lax. All state changes, including JSON API calls, use CSRF protection. Clients call GET `/api/csrf/`, retain cookies, and send `X-CSRFToken`; refetch after login because Django rotates the token. HTML forms include CSRF fields. Logout is POST-only.
+Session cookies are HTTP-only and SameSite=Lax. `recruit/middleware.py` checks authentication on resolved protected routes after session/auth middleware and before CSRF: unauthenticated protected writes retain the required API 401 or HTML login redirect, even without a CSRF token. Its explicit public route allowlist includes only home, login, register, api-csrf, api-login, api-register and health. Public login/registration and authenticated protected writes still require CSRF; the middleware does not exempt any view from CSRF. Clients call GET `/api/csrf/`, retain cookies, and send `X-CSRFToken`; refetch after login because Django rotates the token. HTML forms include CSRF fields. Logout is POST-only.
 
 ## HTML screens and routes
 

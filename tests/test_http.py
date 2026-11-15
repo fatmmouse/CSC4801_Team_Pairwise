@@ -205,3 +205,59 @@ def test_invalid_json_is_rejected_without_mutating_state(client, people, body):
     response = client.post(reverse('api-jobs'), data=body, content_type='application/json')
     assert response.status_code == 400
     assert not Job.objects.exists()
+
+
+@pytest.mark.parametrize('name,args,method,expected', [
+    ('api-jobs', (), 'post', 401),
+    ('api-job', (1,), 'delete', 401),
+    ('api-slot', (1,), 'delete', 401),
+    ('api-candidate', (1,), 'post', 401),
+    ('api-company', (), 'post', 401),
+    ('api-application', (1,), 'post', 401),
+    ('api-book', (1,), 'post', 401),
+    ('api-logout', (), 'post', 401),
+    ('job-create', (), 'post', 302),
+    ('job-delete', (1,), 'post', 302),
+    ('slot-delete', (1,), 'post', 302),
+    ('book', (1,), 'post', 302),
+])
+def test_fp_auth_3_anonymous_write_reports_authentication_before_csrf(name, args, method, expected):
+    """FP-AUTH-3 requires anonymous requests to be 401 or a login redirect.
+
+    A missing CSRF token must not turn this into the authenticated-forbidden
+    outcome. Login and registration themselves still require CSRF protection.
+    """
+    client = Client(enforce_csrf_checks=True)
+    response = getattr(client, method)(reverse(name, args=args), data={}, content_type='application/json' if name.startswith('api-') else 'application/x-www-form-urlencoded')
+    assert response.status_code == expected
+    if expected == 302:
+        assert response.url.startswith(reverse('login'))
+    assert not Job.objects.exists()
+
+
+def test_fp_sec_4_login_and_registration_still_require_csrf_token():
+    client = Client(enforce_csrf_checks=True)
+    payload = {'username': 'csrf-user', 'display_name': 'CSRF User', 'role': 'Candidate', 'password': 'Local-Only-9843!'}
+    assert client.post(reverse('register'), data=payload).status_code == 403
+    assert client.post(reverse('api-register'), data=payload, content_type='application/json').status_code == 403
+    assert client.post(reverse('login'), data=payload).status_code == 403
+    assert client.post(reverse('api-login'), data=payload, content_type='application/json').status_code == 403
+    assert not User.objects.exists()
+
+
+def test_fp_sec_4_authenticated_mutations_still_require_valid_csrf(people):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(people.employer)
+    payload = {'title': 'CSRF Protected Role', 'description': 'A real role', 'required_skills': []}
+    response = client.post(reverse('api-jobs'), data=payload, content_type='application/json')
+    assert response.status_code == 403
+    assert not Job.objects.exists()
+    token = client.get(reverse('api-csrf')).json()['csrfToken']
+    response = client.post(reverse('api-jobs'), data=payload, content_type='application/json', HTTP_X_CSRFTOKEN=token)
+    assert response.status_code == 201
+    job_id = response.json()['job']['id']
+    assert client.delete(reverse('api-job', args=[job_id])).status_code == 403
+    assert Job.objects.filter(pk=job_id).exists()
+    response = client.delete(reverse('api-job', args=[job_id]), HTTP_X_CSRFTOKEN=token)
+    assert response.status_code == 200
+    assert not Job.objects.exists()
