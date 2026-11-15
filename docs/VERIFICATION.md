@@ -4,6 +4,23 @@ Verified on 2026-11-15 (UTC+8): the implemented application passed Windows Docke
 
 ## Evidence scope
 
+### Independent audit revision
+
+The latest functional revision is `83cead75b1841fb3133d77d7c28d77d9d71705f5`. Three independent reviewers found issues missed by the initial suite; fixes and before/after reproductions are documented in [INDEPENDENT_AUDIT.md](INDEPENDENT_AUDIT.md).
+
+| Audit revision check | Actual result |
+|---|---|
+| macOS lightweight suite | 142 passed, 3 PostgreSQL-specific skips |
+| Windows clean build/start/seed | New clone and fresh container from the audited source; all dependencies included; runtime network mode `none` |
+| Full PostgreSQL suite | **145 passed in 15.91 s, zero skipped** |
+| Audit reproductions | Old-source finalized regression file: 11 failures, 1 pass; old-source real lock-wait test: 1 failure. All corresponding fixed-source cases pass |
+| Database-specific checks | Two original booking races plus actual job-row-lock waiting with a controlled clock; reset rollback on invalid date and simulated write failure |
+| Repository checks | Django check, no migration drift, 25 requirement IDs and 53 named test references |
+
+Audit logs and JUnit files are in the sibling `delivery-evidence/20261115-independent-audit` folder. The new delivery receipt identifies the exact final documentation/package commit, source hashes and post-packaging checks. The initial evidence below remains historical and is not substituted for this audit revision.
+
+### Initial implementation evidence
+
 Application revision: `917427cea3887aa86d69fbcea49d03bbac525656`, cloned from a Git bundle into a new clean Windows directory. Packaging documentation and the readiness helper were finalized afterward; the exact delivery commit and its post-packaging checks are recorded in the accompanying delivery receipt.
 
 | Check | Actual result and scope |
