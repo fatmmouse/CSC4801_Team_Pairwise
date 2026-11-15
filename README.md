@@ -9,12 +9,13 @@ Follow [INSTALL.md](INSTALL.md) for complete prerequisites, Docker, migration, r
 ```sh
 docker build -t pairwise:local .
 docker volume create pairwise-data
-docker run -d --name pairwise --memory=1g --cpus=2 -p 127.0.0.1:8080:8080 -v pairwise-data:/data pairwise:local
+docker run --pull=never -d --name pairwise --memory=1g --cpus=2 -p 127.0.0.1:8080:8080 -v pairwise-data:/data pairwise:local
+docker exec pairwise python scripts/wait_ready.py
 docker exec pairwise python manage.py seed_demo --reset
 docker exec pairwise python -m pytest -q
 ```
 
-Wait for `/health/` to report ready before seed/test. Open `http://127.0.0.1:8080/`. Reset only expendable local/demo data.
+The wait command verifies `/health/` before seed/test. Open `http://127.0.0.1:8080/`. Reset only expendable local/demo data.
 
 ## Demo accounts
 
@@ -42,7 +43,7 @@ Named tests below exercise this implementation rather than the starter's placeho
 | FP-ARCH-1 | Full-stack browser/server/relational database | `config/settings.py; recruit/views.py; Dockerfile` | INSTALL.md; docs/VERIFICATION.md |
 | FP-AUTH-1 | Registration and sessions | `recruit/services.py; recruit/views.py` | tests/unit/test_auth.py::test_fp_auth_1_registration_supports_exact_application_roles; tests/unit/test_auth.py::test_fp_auth_1_duplicate_identifier_is_rejected_without_extra_user; tests/test_http.py::test_fp_auth_1_http_registration_login_logout_and_invalid_password |
 | FP-AUTH-2 | Salted password hashing and secret exclusion | `recruit/services.py; config/settings.py` | tests/unit/test_auth.py::test_fp_auth_2_password_is_salted_and_verifiable; tests/test_http.py::test_fp_auth_2_api_and_html_never_expose_password_material |
-| FP-AUTH-3 | 401/login redirect, forbidden 403, missing 404 | `recruit/services.py; recruit/views.py` | tests/unit/test_auth.py::test_fp_auth_3_service_distinguishes_unauthenticated_forbidden_and_missing; tests/test_http.py::test_fp_auth_3_api_and_html_status_contracts |
+| FP-AUTH-3 | 401/login redirect, forbidden 403, missing 404 | `recruit/services.py; recruit/views.py; recruit/middleware.py` | tests/unit/test_auth.py::test_fp_auth_3_service_distinguishes_unauthenticated_forbidden_and_missing; tests/test_http.py::test_fp_auth_3_api_and_html_status_contracts; tests/test_http.py::test_fp_auth_3_anonymous_write_reports_authentication_before_csrf |
 | FP-CAN-1 | Private profile and raw-text resume | `recruit/services.py; recruit/views.py` | tests/unit/test_workflows.py::test_fp_can_1_profile_and_private_resume_rules; tests/test_http.py::test_fp_can_1_owner_can_replace_profile_resume_but_every_other_actor_is_forbidden |
 | FP-CAN-2 | All jobs with shared score and deterministic ordering | `recruit/services.py; recruit/matching.py` | tests/unit/test_workflows.py::test_fp_can_2_recommendations_preserve_fields_and_rank_all_jobs; tests/test_http.py::test_fp_can_2_dashboard_and_api_share_scores_and_render_required_fields |
 | FP-CAN-3 | Pending application, duplicate rejection and ownership | `recruit/services.py; recruit/models.py` | tests/unit/test_workflows.py::test_fp_can_3_pending_duplicate_and_application_owner; tests/test_http.py::test_fp_can_3_application_list_detail_status_and_privacy |
@@ -57,7 +58,7 @@ Named tests below exercise this implementation rather than the starter's placeho
 | FP-SEC-1 | Object authorization despite request-ID changes | `recruit/services.py; recruit/views.py` | tests/unit/test_workflows.py::test_fp_can_1_profile_and_private_resume_rules; tests/test_http.py::test_fp_sec_1_booking_using_another_candidate_application_is_forbidden; tests/test_http.py::test_fp_emp_2_http_job_crud_and_cross_owner_rejection |
 | FP-SEC-2 | ORM uses bound SQL values | `recruit/services.py; recruit/models.py` | tests/test_security.py::test_fp_sec_2_sql_metacharacters_remain_bound_values; tests/test_security.py::test_fp_sec_2_identifier_injection_does_not_bypass_object_access |
 | FP-SEC-3 | Default HTML escaping, no user HTML interpretation | `recruit/templates/recruit/` | tests/test_security.py::test_fp_sec_3_all_user_content_is_escaped_in_real_html; tests/test_security.py::test_fp_sec_3_applicant_identity_and_skills_are_escaped_and_resume_is_absent |
-| FP-SEC-4 | No real secrets/services; isolated test databases | `config/settings.py; tests/conftest.py; .env.example` | tests/test_security.py::test_fp_sec_4_database_is_an_isolated_test_database; docs/VERIFICATION.md |
+| FP-SEC-4 | No real secrets/services; isolated test databases | `config/settings.py; tests/conftest.py; .env.example` | tests/test_security.py::test_fp_sec_4_database_is_an_isolated_test_database; tests/test_http.py::test_fp_sec_4_authenticated_mutations_still_require_valid_csrf; docs/VERIFICATION.md |
 | FP-PROC-1 | Accurate architecture and member implementation understanding | `SPEC.md` | SPEC.md; docs/DEMO.md (member rehearsal remains to be performed) |
 | FP-DOC-1 | Documented reproducible install/run flow | `INSTALL.md; Dockerfile; scripts/container_entrypoint.py` | INSTALL.md; docs/VERIFICATION.md |
 | FP-DOC-2 | Complete requirement map and repository guide | `README.md` | README.md; scripts/check_delivery.py |
@@ -68,7 +69,7 @@ Named tests below exercise this implementation rather than the starter's placeho
 ## Documents
 
 - [Installation](INSTALL.md), [implementation specification](SPEC.md), [verification](docs/VERIFICATION.md).
-- [Demo and code walkthrough](docs/DEMO.md), [internal grading strategy](docs/高分策略与实施计划.md).
+- [Demo and code walkthrough](docs/DEMO.md), [audit playbook](docs/AUDIT_PLAYBOOK.md), [internal grading strategy](docs/高分策略与实施计划.md).
 - [Official contract](docs/course-contract/README.md), [audit procedure](docs/course-contract/PEER_REVIEW.md).
 - Official Issue Form and labels are included under `.github/`; labels must be imported when the team remote is created.
 

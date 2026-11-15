@@ -12,13 +12,8 @@ jobs:
         run: docker build -t pairwise .
       - name: Start and wait
         run: |
-          docker run -d --name pairwise -p 127.0.0.1:8080:8080 pairwise
-          for i in $(seq 1 60); do
-            if curl --fail http://127.0.0.1:8080/health/; then exit 0; fi
-            sleep 2
-          done
-          docker logs pairwise
-          exit 1
+          docker run --pull=never -d --name pairwise -p 127.0.0.1:8080:8080 pairwise
+          docker exec pairwise python scripts/wait_ready.py
       - name: Reset seed and run complete tests
         run: |
           docker exec pairwise python manage.py seed_demo --reset

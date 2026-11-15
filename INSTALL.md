@@ -17,11 +17,12 @@ Run at the repository root after checking out the intended commit:
 ```sh
 docker build -t pairwise:local .
 docker volume create pairwise-data
-docker run -d --name pairwise --memory=1g --cpus=2 -p 127.0.0.1:8080:8080 -v pairwise-data:/data pairwise:local
+docker run --pull=never -d --name pairwise --memory=1g --cpus=2 -p 127.0.0.1:8080:8080 -v pairwise-data:/data pairwise:local
+docker exec pairwise python scripts/wait_ready.py
 docker logs pairwise
 ```
 
-Open `http://127.0.0.1:8080/health/`. Wait until it returns `{"status":"ok","database":"postgresql"}`. Initial startup creates the internal database and applies migrations automatically. Startup does not seed or reset data.
+The wait command polls for up to 60 seconds and exits nonzero if the complete runtime fails to start. `http://127.0.0.1:8080/health/` returns `{"status":"ok","database":"postgresql"}` when ready. Initial startup creates the database and applies migrations automatically. Startup does not seed or reset data. `--pull=never` ensures runtime never pulls an image.
 
 ```sh
 docker exec pairwise python manage.py migrate --noinput
@@ -110,3 +111,4 @@ Windows PowerShell uses `py -3.12 -m venv .venv` and `.venv\Scripts\python.exe` 
 - Missing CSS outside Docker: run `collectstatic --noinput`; Docker does it during build.
 - Reset rejects past date: use a future base date or moving default.
 - POST returns 403: use a same-origin session/form. JSON clients GET `/api/csrf/`, send `X-CSRFToken` and update it after login; do not disable CSRF.
+- Windows SSH reports a missing logon session while pulling public images: the desktop credential helper may be inaccessible in that SSH session. Use a separate `DOCKER_CONFIG` directory with `config.json` containing `{"auths":{"https://index.docker.io/v1/":{}}}` for anonymous public Docker Hub access. Set that variable to an absolute Windows path and pass the existing engine endpoint (`--host npipe:////./pipe/dockerDesktopLinuxEngine`) if needed. Do not erase or change the user's normal Docker login configuration. This is a host-session issue, not an application credential requirement.
