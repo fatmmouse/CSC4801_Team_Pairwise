@@ -45,7 +45,7 @@
 | FP-EMP-2 | Job postings | 待实现 | 待提供 | 未实现 / 未验证 |
 | FP-EMP-3 | Applicant management | 待实现 | 待提供 | 未实现 / 未验证 |
 | FP-MATCH-1 | Score definition | 待实现 | 待提供 | 未实现 / 未验证 |
-| FP-MATCH-2 | Optional AI enhancement | 待实现 | 待提供 | N/A：首版不实现；若加入需补实现和测试 |
+| FP-MATCH-2 | Optional AI enhancement | N/A：首版不实现 | N/A：首版不实现 | N/A：首版不实现；若加入需补实现和测试 |
 | FP-SCHED-1 | Availability | 待实现 | 待提供 | 未实现 / 未验证 |
 | FP-SCHED-2 | Booking eligibility | 待实现 | 待提供 | 未实现 / 未验证 |
 | FP-SCHED-3 | Atomic concurrency | 待实现 | 待提供 | 未实现 / 未验证 |
