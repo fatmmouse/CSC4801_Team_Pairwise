@@ -20,7 +20,15 @@ jobs:
           docker run --pull=never --detach --name recruiter-finder --network none --memory=1g --cpus=2 --cap-drop ALL --security-opt no-new-privileges recruiter-finder-review
       - name: Check the localhost landing page and load the documented demo data
         run: |
-          docker exec recruiter-finder python -c 'import urllib.request; response = urllib.request.urlopen("http://127.0.0.1:8080/", timeout=10); print("Homepage HTTP", response.status)'
+          ready=0
+          for attempt in {1..30}; do
+            if docker exec recruiter-finder python -c 'import urllib.request; response = urllib.request.urlopen("http://127.0.0.1:8080/", timeout=10); print("Homepage HTTP", response.status)'; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != 1 ]; then docker logs recruiter-finder; exit 1; fi
           docker exec recruiter-finder python scripts/seed.py --reset
       - name: Run the documented unit suite
         run: docker exec recruiter-finder python -m pytest tests/unit -q
