@@ -217,7 +217,16 @@ def _job_data(job):
 
 
 def _slot_data(slot):
-    return {'id': slot.pk, 'employer_id': slot.employer_id, 'job_id': slot.job_id, 'start': slot.start.isoformat(), 'end': slot.end.isoformat(), 'timezone': 'Asia/Shanghai (UTC+08:00)', 'booked': Booking.objects.filter(slot=slot).exists()}
+    display_timezone = timezone.get_default_timezone()
+    return {
+        'id': slot.pk,
+        'employer_id': slot.employer_id,
+        'job_id': slot.job_id,
+        'start': timezone.localtime(slot.start, display_timezone).isoformat(),
+        'end': timezone.localtime(slot.end, display_timezone).isoformat(),
+        'timezone': 'Asia/Shanghai (UTC+08:00)',
+        'booked': Booking.objects.filter(slot=slot).exists(),
+    }
 
 
 def _booking_data(booking):
@@ -365,9 +374,7 @@ def api_slots(request, data):
     if request.user.role == User.Role.EMPLOYER:
         slots = request.user.slots.all()
     else:
-        application_id = request.GET.get('application_id')
-        if not application_id:
-            raise services.DomainError(400, 'application_id is required')
+        application_id = services.object_id(request.GET.get('application_id'), 'application_id')
         application = services.visible_application(request.user, application_id)
         slots = services.available_slots(application)
     return JsonResponse({'slots': [_slot_data(slot) for slot in slots]})
