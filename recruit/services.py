@@ -34,6 +34,17 @@ def get_object(model, pk, *, lock=False):
         raise DomainError(404, 'Not found') from None
 
 
+def object_id(value, field):
+    """Accept positive BigAutoField keys and their ASCII decimal form."""
+    if isinstance(value, str) and value.isascii() and value.isdecimal():
+        digits = value.lstrip('0')
+        if 0 < len(digits) <= 19:
+            value = int(digits)
+    if type(value) is not int or not 1 <= value <= 2**63 - 1:
+        raise DomainError(400, f'{field} must be a positive integer ID')
+    return value
+
+
 def owned_job(user, job_id, *, lock=False):
     require_role(user, User.Role.EMPLOYER)
     job = get_object(Job, job_id, lock=lock)
@@ -44,8 +55,10 @@ def owned_job(user, job_id, *, lock=False):
 
 def candidate_profile(user, target_id):
     require_role(user, User.Role.CANDIDATE)
+    if target_id != user.pk:
+        raise DomainError(403, 'Forbidden')
     target = get_object(User, target_id)
-    if target.pk != user.pk or target.role != User.Role.CANDIDATE:
+    if target.role != User.Role.CANDIDATE:
         raise DomainError(403, 'Forbidden')
     return target
 
@@ -230,6 +243,9 @@ def _datetime_value(value):
             value = None
     if not isinstance(value, datetime) or timezone.is_naive(value):
         raise DomainError(400, 'Use a date and time with an explicit timezone')
+    # PostgreSQL rejects numeric UTC offsets with an absolute hour of 16 or more.
+    if abs(value.utcoffset()) >= timedelta(hours=16):
+        raise DomainError(400, 'Date is outside the supported timezone range')
     try:
         # A valid ISO date can still overflow when converted from its offset to
         # database UTC or the UI timezone. Reject before it reaches persistence.
@@ -248,6 +264,7 @@ def create_slot(user, data):
     job_id = data.get('job_id', data.get('job'))
     if isinstance(job_id, Job):
         job_id = job_id.pk
+    job_id = object_id(job_id, 'job_id')
     with transaction.atomic():
         job = owned_job(user, job_id, lock=True)
         # A competing job update/delete can keep us waiting beyond the start.
@@ -286,6 +303,7 @@ def book_slot(user, application_id, slot_id):
             application = get_object(Application, application_id, lock=True)
             if application.candidate_id != user.pk:
                 raise DomainError(403, 'Forbidden')
+            slot_id = object_id(slot_id, 'slot_id')
             slot = get_object(Slot, slot_id, lock=True)
             if slot.employer_id != application.job.employer_id:
                 raise DomainError(403, 'Slot belongs to another employer')
