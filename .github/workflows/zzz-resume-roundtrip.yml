@@ -21,9 +21,10 @@ jobs:
           docker build -t zzz-review target
       - name: Start locally and seed the course demo
         run: |
-          docker network create --internal zzz-course
+          docker network create --subnet 172.29.81.0/24 zzz-course
+          sudo iptables -I DOCKER-USER -s 172.29.81.0/24 -m conntrack --ctstate NEW -j DROP
           docker run --pull=never -d --name zzz-review --network zzz-course --cap-drop ALL --security-opt no-new-privileges --memory=1g --cpus=2 -p 127.0.0.1:18081:8080 zzz-review
-          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:18081/healthz
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:18081/healthz || { docker logs zzz-review; exit 1; }
           docker exec zzz-review flask --app recruiting reset-seed
       - name: Save and reopen the candidate's own plain-text resume in Chrome
         run: python3 course-audit/zzz-resume-roundtrip.py zzz-review
