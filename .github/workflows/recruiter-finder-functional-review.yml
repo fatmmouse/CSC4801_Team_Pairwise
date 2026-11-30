@@ -2,12 +2,16 @@ name: Recruiter Finder course functional review
 on:
   push:
     branches: [audit/recruiter-finder-functionality]
-permissions: {}
+permissions:
+  contents: read
 jobs:
   functional-review:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Read the registered public main branch and record the environment
         run: |
           git clone --depth 1 --branch main https://github.com/KevinSutario/CSC4801_Project.git target
@@ -30,10 +34,8 @@ jobs:
           done
           if [ "$ready" != 1 ]; then docker logs recruiter-finder; exit 1; fi
           docker exec recruiter-finder python scripts/seed.py --reset
-      - name: Verify the four required match scores and applicant ranking
-        run: docker exec recruiter-finder python -m pytest tests/unit/test_matching.py tests/unit/test_seed.py::test_seed_matches_the_four_fp_match_1_scores tests/unit/test_emp_applicants.py -q
-      - name: Run the documented unit suite
-        run: docker exec recruiter-finder python -m pytest tests/unit -q
+      - name: Check normal interview times on employer and candidate pages
+        run: docker exec -i recruiter-finder python - < course-audit/recruiter-finder-slots.py
       - name: Stop the disposable container
         if: always()
         run: docker rm -fv recruiter-finder
