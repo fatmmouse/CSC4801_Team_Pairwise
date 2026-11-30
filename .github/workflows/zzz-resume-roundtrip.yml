@@ -1,0 +1,32 @@
+name: Zzz candidate resume round trip
+on:
+  push:
+    branches: [audit/zzz-resume-roundtrip]
+permissions:
+  contents: read
+jobs:
+  resume-editor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the registered public main branch
+        run: |
+          git clone --depth 1 --branch main https://github.com/Arvin-Chaser/CSC4801_TeamZzz.git target
+          git -C target rev-parse HEAD
+          docker version
+          cat /etc/os-release
+          docker build -t zzz-review target
+      - name: Start locally and seed the course demo
+        run: |
+          docker network create --internal zzz-course
+          docker run --pull=never -d --name zzz-review --network zzz-course --cap-drop ALL --security-opt no-new-privileges --memory=1g --cpus=2 -p 127.0.0.1:18081:8080 zzz-review
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:18081/healthz
+          docker exec zzz-review flask --app recruiting reset-seed
+      - name: Save and reopen the candidate's own plain-text resume in Chrome
+        run: python3 course-audit/zzz-resume-roundtrip.py zzz-review
+      - name: Stop the disposable demo
+        if: always()
+        run: docker rm -fv zzz-review
