@@ -30,10 +30,10 @@ jobs:
           done
           if [ "$ready" != 1 ]; then docker logs recruiter-finder; exit 1; fi
           docker exec recruiter-finder python scripts/seed.py --reset
-      - name: Run the documented unit suite
-        run: docker exec recruiter-finder python -m pytest tests/unit -q
       - name: Verify the four required match scores and applicant ranking
         run: docker exec recruiter-finder python -m pytest tests/unit/test_matching.py tests/unit/test_seed.py::test_seed_matches_the_four_fp_match_1_scores tests/unit/test_emp_applicants.py -q
+      - name: Run the documented unit suite
+        run: docker exec recruiter-finder python -m pytest tests/unit -q
       - name: Stop the disposable container
         if: always()
         run: docker rm -fv recruiter-finder
