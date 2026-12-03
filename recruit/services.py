@@ -1,4 +1,5 @@
 """Business rules are enforced here for both HTML forms and JSON requests."""
+import re
 from datetime import datetime, timedelta, timezone as datetime_timezone
 
 from django.contrib.auth.password_validation import validate_password
@@ -90,11 +91,15 @@ def text_value(data, field, maximum=50000):
     return value
 
 
-def skills_value(data, field):
+def skills_value(data, field, existing=()):
     value = data.get(field, data.get('skills_text', []))
     if isinstance(value, str):
         value = value.split(',')
-    if not isinstance(value, list) or len(value) > 100 or any(not _valid_text(item) or len(item) > 100 for item in value):
+    # Lowercasing can expand a valid submitted skill (e.g. dotted capital I).
+    # Its stored spelling remains valid on an edit even if it exceeds the input limit.
+    if not isinstance(value, list) or len(value) > 100 or any(
+        not _valid_text(item) or (len(item) > 100 and item not in existing) for item in value
+    ):
         raise DomainError(400, 'Skills must be a list of short text values')
     return sorted(normalize_skills(value))
 
@@ -141,7 +146,7 @@ def register_user(data):
 def update_candidate(user, target_id, data):
     target = candidate_profile(user, target_id)
     target.display_name = required_text(data, 'display_name', 100)
-    target.skills = skills_value(data, 'skills')
+    target.skills = skills_value(data, 'skills', target.skills)
     target.resume = text_value(data, 'resume')
     target.save(update_fields=['display_name', 'skills', 'resume'])
     return target
@@ -170,7 +175,7 @@ def update_job(user, job_id, data):
         job = owned_job(user, job_id, lock=True)
         job.title = required_text(data, 'title', 180)
         job.description = required_text(data, 'description', 50000)
-        job.required_skills = skills_value(data, 'required_skills')
+        job.required_skills = skills_value(data, 'required_skills', job.required_skills)
         job.save(update_fields=['title', 'description', 'required_skills'])
         return job
 
@@ -198,7 +203,7 @@ def ranked_applicants(employer, job_id):
     job = owned_job(employer, job_id)
     applications = list(job.applications.select_related('candidate', 'job', 'job__employer', 'booking__slot'))
     for application in applications:
-        application.score = match_score(application.candidate.skills, job.required_skills)
+        application.score = match_score(application.candidate.skills, application.job.required_skills)
     return sorted(applications, key=lambda application: (-application.score, application.candidate.display_name.lower(), application.candidate_id))
 
 
@@ -235,8 +240,14 @@ def set_application_status(user, application_id, status):
         return application
 
 
+# Validate the original offset before Python normalizes impossible components.
+_OFFSET_SUFFIX = re.compile(r'(?:Z|[+-][0-9]{2}(?::?[0-5][0-9](?::?[0-5][0-9])?)?)\Z')
+
+
 def _datetime_value(value):
     if isinstance(value, str):
+        if not _OFFSET_SUFFIX.search(value):
+            raise DomainError(400, 'Use a date and time with a valid whole-second timezone offset')
         try:
             value = parse_datetime(value)
         except ValueError:
@@ -244,7 +255,8 @@ def _datetime_value(value):
     if not isinstance(value, datetime) or timezone.is_naive(value):
         raise DomainError(400, 'Use a date and time with an explicit timezone')
     # PostgreSQL rejects numeric UTC offsets with an absolute hour of 16 or more.
-    if abs(value.utcoffset()) >= timedelta(hours=16):
+    offset = value.utcoffset()
+    if offset.microseconds or abs(offset) >= timedelta(hours=16):
         raise DomainError(400, 'Date is outside the supported timezone range')
     try:
         # A valid ISO date can still overflow when converted from its offset to
@@ -258,9 +270,6 @@ def _datetime_value(value):
 
 def create_slot(user, data):
     require_role(user, User.Role.EMPLOYER)
-    start, end = _datetime_value(data.get('start')), _datetime_value(data.get('end'))
-    if start <= timezone.now() or end - start != timedelta(minutes=30):
-        raise DomainError(400, 'Slots must be future appointments of exactly 30 minutes')
     job_id = data.get('job_id', data.get('job'))
     if isinstance(job_id, Job):
         job_id = job_id.pk
@@ -268,18 +277,25 @@ def create_slot(user, data):
     with transaction.atomic():
         job = owned_job(user, job_id, lock=True)
         # A competing job update/delete can keep us waiting beyond the start.
-        if start <= timezone.now():
+        start, end = _datetime_value(data.get('start')), _datetime_value(data.get('end'))
+        if start <= timezone.now() or end - start != timedelta(minutes=30):
             raise DomainError(400, 'Slots must be future appointments of exactly 30 minutes')
         return Slot.objects.create(employer=user, job=job, start=start, end=end)
+
+
+def owned_slot(user, slot_id, *, lock=False):
+    require_role(user, User.Role.EMPLOYER)
+    slot = get_object(Slot, slot_id, lock=lock)
+    if slot.employer_id != user.pk:
+        raise DomainError(403, 'Forbidden')
+    return slot
 
 
 def delete_slot(user, slot_id):
     require_role(user, User.Role.EMPLOYER)
     try:
         with transaction.atomic():
-            slot = get_object(Slot, slot_id, lock=True)
-            if slot.employer_id != user.pk:
-                raise DomainError(403, 'Forbidden')
+            slot = owned_slot(user, slot_id, lock=True)
             if Booking.objects.filter(slot=slot).exists():
                 raise DomainError(409, 'Booked slots cannot be deleted')
             slot.delete()
@@ -303,16 +319,16 @@ def book_slot(user, application_id, slot_id):
             application = get_object(Application, application_id, lock=True)
             if application.candidate_id != user.pk:
                 raise DomainError(403, 'Forbidden')
+            if application.status != Application.Status.INTERVIEWING:
+                raise DomainError(409, 'Application must be Interviewing')
+            if Booking.objects.filter(application=application).exists():
+                raise DomainError(409, 'Application already has a booking')
             slot_id = object_id(slot_id, 'slot_id')
             slot = get_object(Slot, slot_id, lock=True)
             if slot.employer_id != application.job.employer_id:
                 raise DomainError(403, 'Slot belongs to another employer')
             if Booking.objects.filter(slot=slot).exists():
                 raise DomainError(409, 'Slot already booked')
-            if Booking.objects.filter(application=application).exists():
-                raise DomainError(409, 'Application already has a booking')
-            if application.status != Application.Status.INTERVIEWING:
-                raise DomainError(409, 'Application must be Interviewing')
             if slot.start <= timezone.now():
                 raise DomainError(409, 'Slot is in the past')
             return Booking.objects.create(application=application, slot=slot)
