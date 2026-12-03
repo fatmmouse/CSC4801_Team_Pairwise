@@ -1,0 +1,31 @@
+name: December 3 browser regression evidence
+on:
+  push:
+    branches: [verify/dec03-browser]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the exact review commit and seed disposable PostgreSQL
+        run: |
+          git clone https://github.com/fatmmouse/CSC4801_Team_Pairwise.git target
+          git -C target checkout fd0b39b04b2d66623d5e1e3e4af1fd8628539753
+          git -C target rev-parse HEAD
+          docker build -t dec03 target
+          docker run --pull=never -d --name dec03 -p 127.0.0.1:8080:8080 dec03
+          docker exec dec03 python scripts/wait_ready.py
+          docker exec dec03 python manage.py seed_demo --reset
+      - name: Measure layout and verify editing in real Chrome
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pairwise-browser"
+          "$RUNNER_TEMP/pairwise-browser/bin/pip" install selenium
+          "$RUNNER_TEMP/pairwise-browser/bin/python" course-audit/dec03-editor-smoke.py
+      - name: Stop the disposable environment
+        if: always()
+        run: docker rm -fv dec03
