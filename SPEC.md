@@ -28,7 +28,7 @@ Job deletion requires no applications and no associated slots. A dependency prod
 
 Username is the unique login identifier; email is optional, not a second login identifier. Registration accepts only Candidate/Employer. Passwords have at least eight characters and use Django's configured password hasher. Serializers never expose password hashes, session secrets or signing keys.
 
-Registration and API login trim and NFKC-normalize usernames consistently, then validate the normalized username length before database access. Passwords are literal: neither registration nor login trims them. Raw-text resumes also preserve submitted leading/trailing whitespace in both HTML and API updates.
+Registration and API login trim and NFKC-normalize usernames consistently, then validate the normalized username length before database access. Passwords are literal: neither registration nor login trims them. Raw-text resumes preserve leading and trailing whitespace. HTML edits normalize browser line endings to LF and preserve the stored text when the visible resume is unchanged. The API stores the submitted text directly.
 
 Candidates may read/update only their own profile, skills, raw-text resume and applications. They can apply but cannot change application status. Employers may edit only their own company/jobs, view only their jobs' applicants, change only those applications' status, and create/delete only their own availability. Employers cannot read raw-text resumes even for their own applicants. Applicant responses include identity, skills, score, status and booking, with resume omitted.
 
@@ -81,11 +81,11 @@ JSON decoding failures, integer digit-limit failures and parser recursion-limit 
 | `/api/slots/<id>/` | DELETE own unbooked slot |
 | `/health/` | GET database connectivity status/vendor |
 
-Candidate slot listing identifies open employer inventory, not a grant of booking eligibility. Booking rechecks every condition. API timestamp strings require an explicit timezone offset; naive timestamps are rejected. Business input rejects NUL strings, unpaired Unicode surrogates and bounds text/list sizes; passwords are limited to 4096 characters. Timestamps must remain representable when converted to database UTC and the display timezone; slots must additionally be in the future.
+Candidate slot listing identifies open employer inventory, not a grant of booking eligibility. Booking rechecks every condition. Browser booking intervals show a next-day end date and retain nonzero seconds or fractional seconds. API timestamp strings require Z or an explicit whole-second timezone offset, with minute and second components from 00 to 59; naive timestamps are rejected. Business input rejects NUL strings, unpaired Unicode surrogates and bounds text/list sizes; passwords are limited to 4096 characters. Timestamps must remain representable when converted to database UTC and the display timezone; slots must additionally be in the future.
 
 ## Matching and skills
 
-Candidate and required skills are JSON lists. Inputs accept a string list or comma-separated form text. Services validate list/entry sizes, trim whitespace, lowercase, remove empty/duplicate values and persist normalized sorted values. The matching function independently normalizes inputs.
+Candidate and required skills are JSON lists. Inputs accept a string list or comma-separated form text. HTML editors also accept a JSON array so that a skill containing a comma or newline can round-trip. A previously stored skill expanded by lowercasing may be retained on a later edit. Services validate list/entry sizes, trim whitespace, lowercase, remove empty/duplicate values and persist normalized sorted values. The matching function independently normalizes inputs.
 
 For normalized sets C and R, `recruit/matching.py::match_score` returns 100 when R is empty; otherwise integer floor `100 * len(C & R) / len(R)`. Resume text is never an input. Candidate jobs sort by descending score, lowercase title, stable job ID. Employer applicants sort by descending score, lowercase candidate display name, stable candidate ID. Both use the same scoring function and include zero-score rows.
 

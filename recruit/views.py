@@ -96,7 +96,7 @@ def profile(request, pk=None):
     if pk is None:
         return redirect('profile', pk=request.user.pk)
     target = services.candidate_profile(request.user, pk)
-    form = CandidateForm(request.POST or None, initial={'display_name': target.display_name, 'skills_text': ', '.join(target.skills), 'resume': target.resume})
+    form = CandidateForm(request.POST or None, initial={'display_name': target.display_name, 'skills_text': target.skills, 'resume': target.resume})
     return _form_result(request, form, lambda data: services.update_candidate(request.user, pk, data), reverse('profile', args=[pk]), 'recruit/profile.html', {'target': target, 'page_title': 'Your profile'})
 
 
@@ -134,7 +134,7 @@ def job_detail(request, pk):
 @require_http_methods(['GET', 'POST'])
 def job_edit(request, pk):
     job = services.owned_job(request.user, pk)
-    form = JobForm(request.POST or None, initial={'title': job.title, 'description': job.description, 'skills_text': ', '.join(job.required_skills)})
+    form = JobForm(request.POST or None, initial={'title': job.title, 'description': job.description, 'skills_text': job.required_skills})
     return _form_result(request, form, lambda data: services.update_job(request.user, pk, data), reverse('job-detail', args=[pk]), 'recruit/job_form.html', {'job': job, 'page_title': 'Edit role', 'heading': 'Edit role'})
 
 
@@ -182,6 +182,9 @@ def application_status(request, pk):
 @require_http_methods(['GET', 'POST'])
 def slots(request):
     services.require_role(request.user, User.Role.EMPLOYER)
+    if request.method == 'POST':
+        job_id = services.object_id(request.POST.get('job'), 'job')
+        services.owned_job(request.user, job_id)
     form = SlotForm(request.POST or None, employer=request.user)
     return _form_result(request, form, lambda data: services.create_slot(request.user, data), 'slots', 'recruit/slots.html', {'slots': request.user.slots.select_related('job', 'booking').all(), 'page_title': 'Interview availability'})
 
@@ -234,14 +237,20 @@ def _booking_data(booking):
 
 
 def _application_data(application):
-    booking = Booking.objects.filter(application=application).select_related('slot').first()
+    booking = getattr(application, 'booking', None)
     result = {'id': application.pk, 'candidate': _user_data(application.candidate), 'job': _job_data(application.job), 'status': application.status, 'booking': _booking_data(booking) if booking else None}
     if hasattr(application, 'score'):
         result['score'] = application.score
     return result
 
 
-def api_endpoint(methods):
+def _job_access(user, pk):
+    if user.role == User.Role.EMPLOYER:
+        return services.owned_job(user, pk)
+    return services.get_object(Job, pk)
+
+
+def api_endpoint(methods, *, role=None, write_role=None, target=None):
     def decorator(view):
         @wraps(view)
         def wrapped(request, *args, **kwargs):
@@ -250,6 +259,11 @@ def api_endpoint(methods):
             try:
                 data = {}
                 if request.body:
+                    # Permission decisions available from the URL must precede body validation.
+                    if role or (write_role and request.method != 'GET'):
+                        services.require_role(request.user, role or write_role)
+                    if target:
+                        target(request.user, kwargs['pk'])
                     try:
                         data = json.loads(request.body)
                     except (ValueError, UnicodeDecodeError, RecursionError):
@@ -304,20 +318,20 @@ def api_me(request, data):
     return JsonResponse({'user': _user_data(request.user, private=request.user.role == User.Role.CANDIDATE)})
 
 
-@api_endpoint(['GET', 'POST'])
+@api_endpoint(['GET', 'POST'], target=services.candidate_profile)
 def api_candidate(request, data, pk):
     user = services.candidate_profile(request.user, pk) if request.method == 'GET' else services.update_candidate(request.user, pk, data)
     return JsonResponse({'user': _user_data(user, private=True)})
 
 
-@api_endpoint(['GET', 'POST'])
+@api_endpoint(['GET', 'POST'], role=User.Role.EMPLOYER)
 def api_company(request, data):
     services.require_role(request.user, User.Role.EMPLOYER)
     user = request.user if request.method == 'GET' else services.update_company(request.user, data)
     return JsonResponse({'user': _user_data(user)})
 
 
-@api_endpoint(['GET', 'POST'])
+@api_endpoint(['GET', 'POST'], write_role=User.Role.EMPLOYER)
 def api_jobs(request, data):
     services.require_role(request.user)
     if request.method == 'POST':
@@ -326,7 +340,7 @@ def api_jobs(request, data):
     return JsonResponse({'jobs': [_job_data(job) for job in jobs]})
 
 
-@api_endpoint(['GET', 'POST', 'DELETE'])
+@api_endpoint(['GET', 'POST', 'DELETE'], write_role=User.Role.EMPLOYER, target=_job_access)
 def api_job(request, data, pk):
     services.require_role(request.user)
     if request.method == 'DELETE':
@@ -342,12 +356,12 @@ def api_job(request, data, pk):
     return JsonResponse({'job': _job_data(job)})
 
 
-@api_endpoint(['POST'])
+@api_endpoint(['POST'], role=User.Role.CANDIDATE, target=_job_access)
 def api_apply(request, data, pk):
     return JsonResponse({'application': _application_data(services.apply_to_job(request.user, pk))}, status=201)
 
 
-@api_endpoint(['GET'])
+@api_endpoint(['GET'], target=services.owned_job)
 def api_applicants(request, data, pk):
     return JsonResponse({'applications': [_application_data(application) for application in services.ranked_applicants(request.user, pk)]})
 
@@ -360,13 +374,13 @@ def api_applications(request, data):
     return JsonResponse({'applications': [_application_data(application) for application in query.order_by('id')]})
 
 
-@api_endpoint(['GET', 'POST'])
+@api_endpoint(['GET', 'POST'], write_role=User.Role.EMPLOYER, target=services.visible_application)
 def api_application(request, data, pk):
     application = services.visible_application(request.user, pk) if request.method == 'GET' else services.set_application_status(request.user, pk, data.get('status'))
     return JsonResponse({'application': _application_data(application)})
 
 
-@api_endpoint(['GET', 'POST'])
+@api_endpoint(['GET', 'POST'], write_role=User.Role.EMPLOYER)
 def api_slots(request, data):
     services.require_role(request.user)
     if request.method == 'POST':
@@ -380,13 +394,13 @@ def api_slots(request, data):
     return JsonResponse({'slots': [_slot_data(slot) for slot in slots]})
 
 
-@api_endpoint(['DELETE'])
+@api_endpoint(['DELETE'], target=services.owned_slot)
 def api_slot(request, data, pk):
     services.delete_slot(request.user, pk)
     return JsonResponse({'ok': True})
 
 
-@api_endpoint(['POST'])
+@api_endpoint(['POST'], role=User.Role.CANDIDATE, target=services.visible_application)
 def api_book(request, data, pk):
     booking = services.book_slot(request.user, pk, data.get('slot_id'))
     return JsonResponse({'booking': _booking_data(booking)}, status=201)
