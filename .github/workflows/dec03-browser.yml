@@ -6,6 +6,14 @@ permissions:
   contents: read
 jobs:
   check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: baseline
+            sha: fd0b39b04b2d66623d5e1e3e4af1fd8628539753
+          - version: repaired
+            sha: 9f22ac914dc233dff0f3dcdfdb4a2ada8c3fec10
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -15,7 +23,7 @@ jobs:
       - name: Build the exact review commit and seed disposable PostgreSQL
         run: |
           git clone https://github.com/fatmmouse/CSC4801_Team_Pairwise.git target
-          git -C target checkout 9f22ac914dc233dff0f3dcdfdb4a2ada8c3fec10
+          git -C target checkout ${{ matrix.sha }}
           git -C target rev-parse HEAD
           docker build -t dec03 target
           docker run --pull=never -d --name dec03 -p 127.0.0.1:8080:8080 dec03
@@ -25,7 +33,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/pairwise-browser"
           "$RUNNER_TEMP/pairwise-browser/bin/pip" install selenium
-          "$RUNNER_TEMP/pairwise-browser/bin/python" course-audit/dec03-editor-smoke.py
+          "$RUNNER_TEMP/pairwise-browser/bin/python" course-audit/dec03-editor-smoke.py ${{ matrix.version }}
       - name: Stop the disposable environment
         if: always()
         run: docker rm -fv dec03
