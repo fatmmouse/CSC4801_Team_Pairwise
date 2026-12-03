@@ -29,7 +29,7 @@ def measure():
     try:
         employer.execute_cdp_cmd('Emulation.setDeviceMetricsOverride', {'width':320,'height':800,'mobile':False,'deviceScaleFactor':1})
         employer.get(base + '/slots/')
-        layout = employer.execute_script("return [document.documentElement.clientWidth, document.documentElement.scrollWidth]")
+        layout = employer.execute_script("return [window.innerWidth, document.documentElement.clientWidth, document.documentElement.scrollWidth]")
         employer.execute_cdp_cmd('Emulation.clearDeviceMetricsOverride', {})
         employer.get(base + '/jobs/' + job + '/edit/')
         title = employer.find_element(By.NAME, 'title')
@@ -53,11 +53,11 @@ def measure():
         profile = db("import json; from recruit.models import User; u=User.objects.get(username='alice'); print(json.dumps([u.display_name=='Audit Alice',u.resume=='R'*49998+'\\n\\n']))")
     finally:
         candidate.quit()
-    result = {'slot_page_client_and_scroll_widths':layout,'title_entered_codepoints':len(entered),'title_saved_codepoints':len(persisted),'profile_name_saved_and_exact_resume_preserved':json.loads(profile)}
+    result = {'viewport_client_and_scroll_widths':layout,'title_entered_codepoints':len(entered),'title_saved_codepoints':len(persisted),'profile_name_saved_and_exact_resume_preserved':json.loads(profile)}
     print(json.dumps(result))
     if sys.argv[1] == 'baseline':
-        return layout[0] == 320 and layout[1] > 320 and len(entered) == len(persisted) == 90 and json.loads(profile) == [False, True]
-    return layout==[320,320] and entered==persisted==new_title and json.loads(profile)==[True,True]
+        return layout[0] == 320 and layout[2] > layout[1] and len(entered) == len(persisted) == 90 and json.loads(profile) == [False, True]
+    return layout[0] == 320 and layout[1] == layout[2] and entered==persisted==new_title and json.loads(profile)==[True,True]
 
 if __name__=='__main__':
     if not measure():

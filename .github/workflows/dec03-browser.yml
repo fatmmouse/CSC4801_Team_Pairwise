@@ -13,7 +13,7 @@ jobs:
           - version: baseline
             sha: fd0b39b04b2d66623d5e1e3e4af1fd8628539753
           - version: repaired
-            sha: 9f22ac914dc233dff0f3dcdfdb4a2ada8c3fec10
+            sha: ca9c689be2905d9724c7009363516581c75fe030
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
