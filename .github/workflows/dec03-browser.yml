@@ -15,7 +15,7 @@ jobs:
       - name: Build the exact review commit and seed disposable PostgreSQL
         run: |
           git clone https://github.com/fatmmouse/CSC4801_Team_Pairwise.git target
-          git -C target checkout fd0b39b04b2d66623d5e1e3e4af1fd8628539753
+          git -C target checkout 9f22ac914dc233dff0f3dcdfdb4a2ada8c3fec10
           git -C target rev-parse HEAD
           docker build -t dec03 target
           docker run --pull=never -d --name dec03 -p 127.0.0.1:8080:8080 dec03
