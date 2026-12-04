@@ -17,3 +17,17 @@ class AuthenticationBoundaryMiddleware(MiddlewareMixin):
         if (match.url_name or '').startswith('api-'):
             return JsonResponse({'error': 'Authentication required'}, status=401)
         return redirect('login')
+
+
+from django.conf import settings as _settings
+from django.contrib.sessions.middleware import SessionMiddleware as _DjangoSessionMiddleware
+
+
+class SafeSessionMiddleware(_DjangoSessionMiddleware):
+    """Treat a session cookie the database cannot store (e.g. one containing NUL) as absent."""
+
+    def process_request(self, request):
+        key = request.COOKIES.get(_settings.SESSION_COOKIE_NAME)
+        if key is not None and (not key.isprintable() or not key.isascii()):
+            request.COOKIES.pop(_settings.SESSION_COOKIE_NAME, None)
+        super().process_request(request)
