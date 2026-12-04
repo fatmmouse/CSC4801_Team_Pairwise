@@ -6,3 +6,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* A long company name or title wraps inside its card, keeping the match score visible. */
+.workspace>section{min-width:0}.job-card>div:first-child{min-width:0}.company-label{display:block;overflow-wrap:anywhere}

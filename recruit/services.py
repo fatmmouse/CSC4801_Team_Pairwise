@@ -2,6 +2,7 @@
 import re
 from datetime import datetime, timedelta, timezone as datetime_timezone
 
+from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import DataError, IntegrityError, transaction
@@ -74,13 +75,16 @@ def _valid_text(value):
     return True
 
 
-def required_text(data, field, maximum):
+def required_text(data, field, maximum, *, single_line=False):
     value = data.get(field, '')
     if not _valid_text(value) or not value.strip():
         raise DomainError(400, f'{field} is required')
     value = value.strip()
     if len(value) > maximum:
         raise DomainError(400, f'{field} is too long')
+    # Single-line fields are edited in <input> controls, which drop line breaks.
+    if single_line and ('\n' in value or '\r' in value):
+        raise DomainError(400, f'{field} must be a single line')
     return value
 
 
@@ -117,19 +121,31 @@ def username_value(data):
     return value
 
 
+def email_value(data):
+    # Normalize before full_clean: lowercasing the domain can lengthen it
+    # (e.g. U+0130), which would otherwise exceed the varchar(254) column.
+    value = BaseUserManager.normalize_email(text_value(data, 'email', 254).strip())
+    if len(value) > User._meta.get_field('email').max_length:
+        raise DomainError(400, 'email is too long after normalization')
+    return value
+
+
 def register_user(data):
     role = data.get('role')
     if role not in User.Role.values:
         raise DomainError(400, 'Choose Candidate or Employer')
     user = User(
         username=username_value(data),
-        display_name=required_text(data, 'display_name', 100),
+        display_name=required_text(data, 'display_name', 100, single_line=True),
         role=role,
-        email=text_value(data, 'email', 254).strip(),
+        email=email_value(data),
     )
     password = data.get('password', '')
     if not _valid_text(password) or len(password) > 4096:
         raise DomainError(400, 'Invalid password')
+    # The browser sign-in form is a single-line password input and cannot submit line breaks.
+    if '\n' in password or '\r' in password:
+        raise DomainError(400, 'Password must not contain line breaks')
     try:
         validate_password(password, user)
         user.set_password(password)
@@ -145,7 +161,7 @@ def register_user(data):
 
 def update_candidate(user, target_id, data):
     target = candidate_profile(user, target_id)
-    target.display_name = required_text(data, 'display_name', 100)
+    target.display_name = required_text(data, 'display_name', 100, single_line=True)
     target.skills = skills_value(data, 'skills', target.skills)
     target.resume = text_value(data, 'resume')
     target.save(update_fields=['display_name', 'skills', 'resume'])
@@ -154,7 +170,7 @@ def update_candidate(user, target_id, data):
 
 def update_company(user, data):
     require_role(user, User.Role.EMPLOYER)
-    user.company_name = required_text(data, 'company_name', 150)
+    user.company_name = required_text(data, 'company_name', 150, single_line=True)
     user.company_description = required_text(data, 'company_description', 50000)
     user.save(update_fields=['company_name', 'company_description'])
     return user
@@ -164,7 +180,7 @@ def create_job(user, data):
     require_role(user, User.Role.EMPLOYER)
     return Job.objects.create(
         employer=user,
-        title=required_text(data, 'title', 180),
+        title=required_text(data, 'title', 180, single_line=True),
         description=required_text(data, 'description', 50000),
         required_skills=skills_value(data, 'required_skills'),
     )
@@ -173,7 +189,7 @@ def create_job(user, data):
 def update_job(user, job_id, data):
     with transaction.atomic():
         job = owned_job(user, job_id, lock=True)
-        job.title = required_text(data, 'title', 180)
+        job.title = required_text(data, 'title', 180, single_line=True)
         job.description = required_text(data, 'description', 50000)
         job.required_skills = skills_value(data, 'required_skills', job.required_skills)
         job.save(update_fields=['title', 'description', 'required_skills'])
