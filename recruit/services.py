@@ -212,7 +212,7 @@ def ranked_jobs(candidate):
     jobs = list(Job.objects.select_related('employer').all())
     for job in jobs:
         job.score = match_score(candidate.skills, job.required_skills)
-    return sorted(jobs, key=lambda job: (-job.score, job.title.lower(), job.pk))
+    return sorted(jobs, key=lambda job: (-job.score, job.title.casefold(), job.pk))
 
 
 def ranked_applicants(employer, job_id):
@@ -220,7 +220,7 @@ def ranked_applicants(employer, job_id):
     applications = list(job.applications.select_related('candidate', 'job', 'job__employer', 'booking__slot'))
     for application in applications:
         application.score = match_score(application.candidate.skills, application.job.required_skills)
-    return sorted(applications, key=lambda application: (-application.score, application.candidate.display_name.lower(), application.candidate_id))
+    return sorted(applications, key=lambda application: (-application.score, application.candidate.display_name.casefold(), application.candidate_id))
 
 
 def apply_to_job(user, job_id):
