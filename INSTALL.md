@@ -68,7 +68,7 @@ After rebuilding, stop the old container and replace it using the same named vol
 |---|---|
 | `DB_ENGINE` | `postgres` in Docker; omitted selects SQLite for lightweight development |
 | `DB_NAME`, `DB_USER` | `recruit`, `pairwise` in Docker |
-| `DB_HOST`, `DB_PORT` | `/data/socket`, `5432` in Docker; database is not exposed over TCP |
+| `DB_HOST`, `DB_PORT` | `/data/socket`, `5432` in Docker; the bundled server and Django both use these values (the port names the Unix socket file `.s.PGSQL.<port>`; paths may contain spaces); database is not exposed over TCP |
 | `PGDATA` | `/data/postgres`; initialized by the entrypoint |
 | `DJANGO_SECRET_FILE` | `/data/django-secret` in Docker; generated privately and persisted |
 | `DJANGO_SECRET_KEY` | Optional explicit signing key; never commit a real key |
