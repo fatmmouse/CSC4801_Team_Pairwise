@@ -87,7 +87,7 @@ Candidate slot listing identifies open employer inventory, not a grant of bookin
 
 Candidate and required skills are JSON lists. Inputs accept a string list or comma-separated form text. HTML editors also accept a JSON array so that a skill containing a comma or newline can round-trip. A previously stored skill expanded by lowercasing may be retained on a later edit. Services validate list/entry sizes, trim whitespace, lowercase, remove empty/duplicate values and persist normalized sorted values. The matching function independently normalizes inputs.
 
-For normalized sets C and R, `recruit/matching.py::match_score` returns 100 when R is empty; otherwise integer floor `100 * len(C & R) / len(R)`. Resume text is never an input. Candidate jobs sort by descending score, lowercase title, stable job ID. Employer applicants sort by descending score, lowercase candidate display name, stable candidate ID. Both use the same scoring function and include zero-score rows.
+For normalized sets C and R, `recruit/matching.py::match_score` returns 100 when R is empty; otherwise integer floor `100 * len(C & R) / len(R)`. Resume text is never an input. Candidate jobs sort by descending score, case-folded title (Unicode `casefold()`), stable job ID. Employer applicants sort by descending score, case-folded candidate display name, stable candidate ID. Both use the same scoring function and include zero-score rows.
 
 ## Booking transaction and concurrency
 
