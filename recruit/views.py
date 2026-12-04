@@ -124,6 +124,11 @@ def job_detail(request, pk):
     has_applied = False
     if request.user.role == User.Role.EMPLOYER:
         applicants = services.ranked_applicants(request.user, pk)
+        if applicants:
+            # #35: render the header from the same SELECT that produced the rows and
+            # scores (as the JSON endpoint does for #17), so a concurrent edit can
+            # never pair an old header with new skills or scores.
+            job = applicants[0].job
     else:
         job.score = services.match_score(request.user.skills, job.required_skills)
         has_applied = Application.objects.filter(candidate=request.user, job=job).exists()
