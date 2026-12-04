@@ -2,7 +2,7 @@
 
 ## Verified on 2026-12-05 (UTC+8)
 
-Verified commit on `main`: `FINAL_SHA_PLACEHOLDER`. These are the team's own checks, not an official course grade or a submission receipt.
+Verified code commit on `main`: `c964200ddac427bf0b5caa5c443dc2372f2a9b80` (merge of PR #61). Later commits on `main` change documentation only. These are the team's own checks, not an official course grade or a submission receipt.
 
 ### Week 12 peer-audit repairs
 
@@ -23,7 +23,7 @@ The repairs below were merged into `main` of [fatmmouse/CSC4801_Team_Pairwise](h
 | [#35](https://github.com/fatmmouse/CSC4801_Team_Pairwise/issues/35) | `GET /jobs/<id>/` read the job header and the ranked applicants in two queries, so a concurrent edit could mix job revisions on one page | [#54](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/54) | `tests/test_issue35_job_page_snapshot.py` |
 | [#36](https://github.com/fatmmouse/CSC4801_Team_Pairwise/issues/36) | Employer applicant rows showed only the display name and had no link to the application detail page | [#54](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/54) | `tests/test_issue36_applicant_identity.py` |
 | [#37](https://github.com/fatmmouse/CSC4801_Team_Pairwise/issues/37) | Test gap: removing every owner filter from the six list endpoints left the suite green (production code unchanged) | [#56](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/56) | `tests/test_issue37_owner_filters.py` |
-| [#38](https://github.com/fatmmouse/CSC4801_Team_Pairwise/issues/38) | Django's `EmailField` added a native `maxlength=320` to the register email input | [#48](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/48) | No dedicated test asserts the email input; existing `maxlength` assertions cover the username, password and job-title inputs |
+| [#38](https://github.com/fatmmouse/CSC4801_Team_Pairwise/issues/38) | Django's `EmailField` added a native `maxlength=320` to the register email input | [#48](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/48) | `tests/test_issue38_email_maxlength.py` (added in [#61](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/61)) |
 | [#39](https://github.com/fatmmouse/CSC4801_Team_Pairwise/issues/39) | Test gap: replacing server-side logout with cookie deletion left the suite green (production code unchanged) | [#56](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/56) | `tests/test_issue39_server_logout.py` |
 | [#40](https://github.com/fatmmouse/CSC4801_Team_Pairwise/issues/40) | A quoted session cookie containing an octal NUL decoded to a session key PostgreSQL cannot bind, so every route returned 500 before authentication; PR #58 makes the test send the raw header | [#49](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/49), [#58](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/58) | `tests/test_issue40_session_nul.py` |
 | [#41](https://github.com/fatmmouse/CSC4801_Team_Pairwise/issues/41) | Job-title and display-name tie-break keys used `lower()`, so caseless-equal names such as `Straße` / `STRASSE` did not fall through to the ID tie-break; PR #52 updates SPEC.md | [#51](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/51), [#52](https://github.com/fatmmouse/CSC4801_Team_Pairwise/pull/52) | `tests/test_issue41_casefold.py` |
@@ -38,15 +38,15 @@ The repairs below were merged into `main` of [fatmmouse/CSC4801_Team_Pairwise](h
 
 | Check | Actual result |
 |---|---|
-| Workflow | "Verify local grading environment", [run 47353141835](https://github.com/fatmmouse/CSC4801_Team_Pairwise/actions/runs/47353141835) |
-| Commit | `e04a1cb9f3dab61913f0e2e63670ae567149965d` (merge of PR #59) |
+| Workflow | "Verify local grading environment", [run 47394053678](https://github.com/fatmmouse/CSC4801_Team_Pairwise/actions/runs/47394053678) |
+| Commit | `c964200ddac427bf0b5caa5c443dc2372f2a9b80` (merge of PR #61) |
 | Environment | Image built from the repository `Dockerfile`; PostgreSQL inside the container; `seed_demo --reset` |
-| Complete suite | `python -m pytest -q`: **258 passed** |
+| Complete suite | `python -m pytest -q`: **259 passed** |
 | Migration check | `makemigrations --check --dry-run`: No changes detected |
 
 ### Fresh Windows container build
 
-- Windows 11 Pro 10.0.26200, Docker 29.8.1: clean clone, image build, migrate, seed, full suite: WINDOWS_RESULT_PLACEHOLDER
+- Windows 11 Pro 10.0.26200, Docker 29.8.1: clean clone, image build, migrate, seed, full suite: no-cache build of `c964200` from a fresh clone, `/health/` reported PostgreSQL, **259 passed**, zero skipped; `makemigrations --check` reported no changes; container and volume removed afterwards
 
 ## Historical: verified on 2026-11-15 (UTC+8)
 
