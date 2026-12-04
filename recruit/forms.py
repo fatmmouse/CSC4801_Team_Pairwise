@@ -1,9 +1,11 @@
 import json
+import re
 
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 
 from .models import Job, User
+from .services import _OFFSET_SUFFIX
 
 
 class BrowserTextField(forms.CharField):
@@ -43,11 +45,11 @@ class SkillListField(forms.CharField):
 
 
 class RegisterForm(forms.Form):
-    username = forms.CharField(max_length=150)
+    username = BrowserTextField(max_length=150)
     email = forms.EmailField(required=False)
     display_name = BrowserTextField(max_length=100)
     role = forms.ChoiceField(choices=User.Role.choices)
-    password = forms.CharField(min_length=8, max_length=4096, strip=False, widget=forms.PasswordInput)
+    password = BrowserTextField(min_length=8, max_length=4096, strip=False, widget=forms.PasswordInput)
 
 
 class CandidateForm(forms.Form):
@@ -74,14 +76,30 @@ class JobForm(forms.Form):
     skills_text = SkillListField(required=False, label='Required skills', help_text='Separate skills with commas, or enter a JSON array to include a comma inside a skill. Leave empty for a 100% baseline score.')
 
 
+class OffsetCheckedDateTimeField(forms.DateTimeField):
+    """datetime-local sends no offset; a typed offset gets the same check as the API."""
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            text = value.strip()
+            parts = re.split(r'[Tt ]', text, maxsplit=1)
+            if len(parts) == 2 and re.search(r'[+\-Zz]', parts[1]) and not _OFFSET_SUFFIX.search(text):
+                raise forms.ValidationError('Use a date and time with a valid whole-second timezone offset.')
+        return super().to_python(value)
+
+
 class SlotForm(forms.Form):
     job = forms.ModelChoiceField(queryset=Job.objects.none(), label='Related job')
-    start = forms.DateTimeField(widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'), help_text='Asia/Shanghai (UTC+08:00)')
-    end = forms.DateTimeField(widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'), help_text='Exactly 30 minutes after the start.')
+    start = OffsetCheckedDateTimeField(widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'), help_text='Asia/Shanghai (UTC+08:00)')
+    end = OffsetCheckedDateTimeField(widget=forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'), help_text='Exactly 30 minutes after the start.')
 
     def __init__(self, *args, employer, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['job'].queryset = Job.objects.filter(employer=employer).order_by('title', 'id')
 
 
-LoginForm = AuthenticationForm
+class LoginForm(AuthenticationForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Native maxlength counts UTF-16 units, while usernames are limited in code points.
+        self.fields['username'].widget.attrs.pop('maxlength', None)
