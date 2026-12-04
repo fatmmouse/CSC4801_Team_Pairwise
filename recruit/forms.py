@@ -21,6 +21,14 @@ class BrowserTextField(forms.CharField):
         return super().to_python(value)
 
 
+class BrowserEmailField(forms.EmailField):
+    def widget_attrs(self, widget):
+        attrs = super().widget_attrs(widget)
+        # Native maxlength counts UTF-16 units; the server checks the normalized length in code.
+        attrs.pop('maxlength', None)
+        return attrs
+
+
 class SkillListField(forms.CharField):
     """Keep simple comma-separated entry, using JSON when a skill contains a separator."""
 
@@ -46,7 +54,7 @@ class SkillListField(forms.CharField):
 
 class RegisterForm(forms.Form):
     username = BrowserTextField(max_length=150)
-    email = forms.EmailField(required=False)
+    email = BrowserEmailField(required=False)
     display_name = BrowserTextField(max_length=100)
     role = forms.ChoiceField(choices=User.Role.choices)
     password = BrowserTextField(min_length=8, max_length=4096, strip=False, widget=forms.PasswordInput)
